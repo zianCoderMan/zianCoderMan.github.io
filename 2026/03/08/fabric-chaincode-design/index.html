@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang=zh>
+<head>
+    <!-- so meta -->
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="HandheldFriendly" content="True">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5" />
+    <meta name="description" content="从网络拓扑到链码数据结构与核心函数，记录互感器存证场景下 Fabric 双组织链码的设计取舍与踩坑。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Hyperledger Fabric 双组织存证链码设计实践">
+<meta property="og:url" content="https://ziancoderman.github.io/2026/03/08/fabric-chaincode-design/index.html">
+<meta property="og:site_name" content="zianCoderMan">
+<meta property="og:description" content="从网络拓扑到链码数据结构与核心函数，记录互感器存证场景下 Fabric 双组织链码的设计取舍与踩坑。">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-03-08T06:48:00.000Z">
+<meta property="article:modified_time" content="2026-03-08T06:48:00.000Z">
+<meta property="article:author" content="zianCoderMan">
+<meta property="article:tag" content="区块链">
+<meta property="article:tag" content="Fabric">
+<meta name="twitter:card" content="summary">
+      <link rel="shortcut icon" href="/images/favicon.ico">
+      <link rel="icon" type="image/png" href="/images/android-chrome-192x192.png" sizes="192x192">
+      <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon.png">
+    <!-- title -->
+    <title>Hyperledger Fabric 双组织存证链码设计实践</title>
+    <!-- async scripts -->
+    <!-- Google Analytics -->
+    <!-- Umami Analytics -->
+    <!-- styles -->
+<link rel="stylesheet" href="/css/style.css">
+<link rel="stylesheet" href="/css/custom.css">
+    <!-- rss -->
+    <!-- mathjax -->
+  <link rel="stylesheet" href="/css/custom-font.css">
+<meta name="generator" content="Hexo 8.1.1"></head>
+
+<body class="max-width mx-auto px3 ltr">
+      <div id="header-post">
+  <a id="menu-icon" href="#" aria-label="目录"><i class="fa-solid fa-bars fa-lg"></i></a>
+  <a id="menu-icon-tablet" href="#" aria-label="目录"><i class="fa-solid fa-bars fa-lg"></i></a>
+  <a id="top-icon-tablet" href="#" aria-label="顶部" onclick="$('html, body').animate({ scrollTop: 0 }, 'fast');" style="display:none;"><i class="fa-solid fa-chevron-up fa-lg"></i></a>
+  <span id="menu">
+    <span id="nav">
+      <ul>
+        <li><a href="/">首页</a></li>
+        <li><a href="/archives/">归档</a></li>
+        <li><a href="/categories/">分类</a></li>
+        <li><a href="/about/">关于</a></li>
+      </ul>
+    </span>
+    <br/>
+    <span id="actions">
+      <ul>
+        <li><a class="icon" aria-label="上一篇" href="/2026/05/10/go-mqtt-offline-retry/"><i class="fa-solid fa-chevron-left" aria-hidden="true" onmouseover="$('#i-prev').toggle();" onmouseout="$('#i-prev').toggle();"></i></a></li>
+        <li><a class="icon" aria-label="下一篇" href="/2026/02/14/protocol-template-adaptation/"><i class="fa-solid fa-chevron-right" aria-hidden="true" onmouseover="$('#i-next').toggle();" onmouseout="$('#i-next').toggle();"></i></a></li>
+        <li><a class="icon" aria-label="返回顶部" href="#" onclick="$('html, body').animate({ scrollTop: 0 }, 'fast');"><i class="fa-solid fa-chevron-up" aria-hidden="true" onmouseover="$('#i-top').toggle();" onmouseout="$('#i-top').toggle();"></i></a></li>
+      </ul>
+      <span id="i-prev" class="info" style="display:none;">上一篇</span>
+      <span id="i-next" class="info" style="display:none;">下一篇</span>
+      <span id="i-top" class="info" style="display:none;">返回顶部</span>
+    </span>
+    <br/>
+  </span>
+</div>
+
+    <div class="content index py4 ">
+        <article class="post h-entry" itemscope itemtype="http://schema.org/BlogPosting">
+  <header>
+    <h1 class="posttitle p-name" itemprop="name headline">
+        Hyperledger Fabric 双组织存证链码设计实践
+    </h1>
+    <div class="meta">
+      <span class="author p-author h-card" itemprop="author" itemscope itemtype="http://schema.org/Person">
+        <span class="p-name" itemprop="name">zianCoderMan</span>
+      </span>
+    <div class="postdate">
+        <time datetime="2026-03-08T06:48:00.000Z" class="dt-published" itemprop="datePublished">2026-03-08</time>
+    </div>
+    <div class="article-category">
+        <i class="fa-solid fa-archive"></i>
+        <a class="category-link" href="/categories/%E4%BA%91%E8%BE%B9%E5%8D%8F%E5%90%8C/">云边协同</a>
+    </div>
+    <div class="article-tag">
+        <i class="fa-solid fa-tag"></i>
+        <a class="p-category" href="/tags/%E5%8C%BA%E5%9D%97%E9%93%BE/" rel="tag">区块链</a>, <a class="p-category" href="/tags/Fabric/" rel="tag">Fabric</a>
+    </div>
+    </div>
+  </header>
+
+  <div class="content e-content" itemprop="articleBody">
+    <h4 id="网络拓扑：为什么是双组织："><a href="#%E7%BD%91%E7%BB%9C%E6%8B%93%E6%89%91%EF%BC%9A%E4%B8%BA%E4%BB%80%E4%B9%88%E6%98%AF%E5%8F%8C%E7%BB%84%E7%BB%87%EF%BC%9A" class="headerlink" title="网络拓扑：为什么是双组织："></a>网络拓扑：为什么是双组织：</h4><p>存证的可信度来自「多方背书」，单组织自己记账没有说服力。系统采用两个组织的联盟链：</p>
+<ul>
+<li><strong>Org1（边缘/计量侧）</strong>：发起数据存证与检定报告上链；</li>
+<li><strong>Org2（云端/平台侧）</strong>：审核通过后共同背书，保存完整的链账本。</li>
+</ul>
+<p>链码背书策略设置为 <code>AND('Org1.peer', 'Org2.peer')</code>——任何一条存证记录必须同时拿到两边组织的背书签名才算有效，任何单方都无法私自篡改账本。</p><span id="more"></span><h4 id="链上数据结构："><a href="#%E9%93%BE%E4%B8%8A%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%EF%BC%9A" class="headerlink" title="链上数据结构："></a>链上数据结构：</h4><p>上链的内容遵循「少而精」原则：只存需要公信力的关键数据与摘要，大体积明细留在链下 MongoDB，链上只锚定哈希。核心实体是检定证书与测试数据：</p><figure class="highlight go"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">type</span> Certificate <span class="keyword">struct</span> {</span><br><span class="line">    CertID      <span class="type">string</span>    <span class="comment">// 证书唯一编号</span></span><br><span class="line">    DeviceID    <span class="type">string</span>    <span class="comment">// 设备编号</span></span><br><span class="line">    ReportHash  <span class="type">string</span>    <span class="comment">// 检定报告 SM3 摘要（链下报告的锚点）</span></span><br><span class="line">    TestHash    <span class="type">string</span>    <span class="comment">// 测试数据文件摘要</span></span><br><span class="line">    Issuer      <span class="type">string</span>    <span class="comment">// 出证组织</span></span><br><span class="line">    IssueDate   <span class="type">string</span>    <span class="comment">// 出证日期</span></span><br><span class="line">    Status      <span class="type">string</span>    <span class="comment">// 有效 / 已注销</span></span><br><span class="line">}</span><br><span class="line"></span><br><span class="line"><span class="keyword">type</span> TestData <span class="keyword">struct</span> {</span><br><span class="line">    DeviceID    <span class="type">string</span></span><br><span class="line">    SessionID   <span class="type">string</span>    <span class="comment">// 检定会话</span></span><br><span class="line">    DataHash    <span class="type">string</span>    <span class="comment">// 数据包摘要</span></span><br><span class="line">    EdgeSign    <span class="type">string</span>    <span class="comment">// 边缘端 SM2 签名</span></span><br><span class="line">    Timestamp   <span class="type">string</span></span><br><span class="line">}</span><br></pre></td></tr></table></figure><h4 id="核心链码函数："><a href="#%E6%A0%B8%E5%BF%83%E9%93%BE%E7%A0%81%E5%87%BD%E6%95%B0%EF%BC%9A" class="headerlink" title="核心链码函数："></a>核心链码函数：</h4><figure class="highlight go"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// 上链存证：写入 TestData 锚点</span></span><br><span class="line"><span class="keyword">func</span> (s *SmartContract) DepositTestData(ctx contractapi.TransactionContextInterface,</span><br><span class="line">    data TestData) <span class="type">error</span> {</span><br><span class="line">    key := <span class="string">&quot;TD_&quot;</span> + data.DeviceID + <span class="string">&quot;_&quot;</span> + data.SessionID</span><br><span class="line">    exist, _ := s.GetState(ctx, key)</span><br><span class="line">    <span class="keyword">if</span> exist != <span class="literal">nil</span> {</span><br><span class="line">        <span class="keyword">return</span> fmt.Errorf(<span class="string">&quot;session %s already deposited&quot;</span>, data.SessionID)</span><br><span class="line">    }</span><br><span class="line">    <span class="keyword">return</span> s.PutState(ctx, key, data)</span><br><span class="line">}</span><br><span class="line"></span><br><span class="line"><span class="comment">// 证书查验：读取证书并返回链上状态，供第三方核对哈希</span></span><br><span class="line"><span class="keyword">func</span> (s *SmartContract) VerifyCertificate(ctx contractapi.TransactionContextInterface,</span><br><span class="line">    certID <span class="type">string</span>) (*Certificate, <span class="type">error</span>) {</span><br><span class="line">    b, err := s.GetState(ctx, <span class="string">&quot;CERT_&quot;</span>+certID)</span><br><span class="line">    <span class="keyword">if</span> err != <span class="literal">nil</span> || b == <span class="literal">nil</span> {</span><br><span class="line">        <span class="keyword">return</span> <span class="literal">nil</span>, fmt.Errorf(<span class="string">&quot;certificate %s not found&quot;</span>, certID)</span><br><span class="line">    }</span><br><span class="line">    <span class="keyword">var</span> cert Certificate</span><br><span class="line">    <span class="keyword">if</span> err = json.Unmarshal(b, &amp;cert); err != <span class="literal">nil</span> {</span><br><span class="line">        <span class="keyword">return</span> <span class="literal">nil</span>, err</span><br><span class="line">    }</span><br><span class="line">    <span class="keyword">return</span> &amp;cert, <span class="literal">nil</span></span><br><span class="line">}</span><br></pre></td></tr></table></figure><p>设计上有意把 <code>VerifyCertificate</code> 做成<strong>只读、无门槛</strong>的函数：任何一方（包括第三方查证方）都能调用它拿回链上事实，查验环节的公信力就是从这里来的。</p><h4 id="踩过的坑："><a href="#%E8%B8%A9%E8%BF%87%E7%9A%84%E5%9D%91%EF%BC%9A" class="headerlink" title="踩过的坑："></a>踩过的坑：</h4><ul>
+<li><strong>MVCC 读写冲突</strong>：批量补传时多个事务并发写同一 key 会冲突失败。解法是把 key 设计成「设备 + 会话」粒度天然分散，冲突率大幅下降；</li>
+<li><strong>背书策略与查询</strong>：只读查询不需要双组织背书，但写操作必须走完整的收集签名流程，边缘端发起写入时要预留超时与重试；</li>
+<li><strong>历史溯源</strong>：证书状态变更（注销、换发）要走「新事务」而非覆盖，配合 <code>GetHistoryForKey</code> 才能还原完整轨迹。</li>
+</ul>
+
+  </div>
+</article>
+
+          <div id="footer-post-container">
+  <div id="footer-post">
+    <div id="nav-footer" style="display: none">
+      <ul>
+          <li><a href="/">首页</a></li>
+          <li><a href="/archives/">归档</a></li>
+          <li><a href="/categories/">分类</a></li>
+          <li><a href="/about/">关于</a></li>
+      </ul>
+    </div>
+    <div id="actions-footer">
+        <a id="menu" class="icon" href="#" onclick="$('#nav-footer').toggle();return false;"><i class="fa-solid fa-bars fa-lg" aria-hidden="true"></i> 菜单</a>
+        <a id="top" style="display:none" class="icon" href="#" onclick="$('html, body').animate({ scrollTop: 0 }, 'fast');"><i class="fa-solid fa-chevron-up fa-lg" aria-hidden="true"></i> 返回顶部</a>
+    </div>
+  </div>
+</div>
+
+                <footer id="footer">
+  <div class="footer-left">
+    Copyright &copy;
+    2024 - 2026
+    zianCoderMan
+  </div>
+  <div class="footer-right">
+    <nav>
+      <ul>
+        <!--
+       --><!--
+     --><li><a href="/">首页</a></li><!--
+       --><!--
+     --><li><a href="/archives/">归档</a></li><!--
+       --><!--
+     --><li><a href="/categories/">分类</a></li><!--
+       --><!--
+     --><li><a href="/about/">关于</a></li><!--
+   -->
+      </ul>
+    </nav>
+  </div>
+</footer>
+
+    </div>
+    <!-- styles -->
+
+  <link rel="preload" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" crossorigin="anonymous" onload="this.onload=null;this.rel='stylesheet'"/>
+
+    <!-- jquery -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js" crossorigin="anonymous"></script>
+
+<script src="/js/main.js"></script>
+
+</body>
+</html>

@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang=zh>
+<head>
+    <!-- so meta -->
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="HandheldFriendly" content="True">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5" />
+    <meta name="description" content="为什么电力计量场景要用国密算法？SM3 摘要保完整性、SM2 签名保身份，附 Go 库 gmsm 的工程接入示例。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="国密 SM2/SM3 在可信数据存证中的应用">
+<meta property="og:url" content="https://ziancoderman.github.io/2026/08/02/sm2-sm3-trusted-deposit/index.html">
+<meta property="og:site_name" content="zianCoderMan">
+<meta property="og:description" content="为什么电力计量场景要用国密算法？SM3 摘要保完整性、SM2 签名保身份，附 Go 库 gmsm 的工程接入示例。">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-08-02T07:15:00.000Z">
+<meta property="article:modified_time" content="2026-08-02T07:15:00.000Z">
+<meta property="article:author" content="zianCoderMan">
+<meta property="article:tag" content="国密">
+<meta name="twitter:card" content="summary">
+      <link rel="shortcut icon" href="/images/favicon.ico">
+      <link rel="icon" type="image/png" href="/images/android-chrome-192x192.png" sizes="192x192">
+      <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon.png">
+    <!-- title -->
+    <title>国密 SM2/SM3 在可信数据存证中的应用</title>
+    <!-- async scripts -->
+    <!-- Google Analytics -->
+    <!-- Umami Analytics -->
+    <!-- styles -->
+<link rel="stylesheet" href="/css/style.css">
+<link rel="stylesheet" href="/css/custom.css">
+    <!-- rss -->
+    <!-- mathjax -->
+  <link rel="stylesheet" href="/css/custom-font.css">
+<meta name="generator" content="Hexo 8.1.1"></head>
+
+<body class="max-width mx-auto px3 ltr">
+      <div id="header-post">
+  <a id="menu-icon" href="#" aria-label="目录"><i class="fa-solid fa-bars fa-lg"></i></a>
+  <a id="menu-icon-tablet" href="#" aria-label="目录"><i class="fa-solid fa-bars fa-lg"></i></a>
+  <a id="top-icon-tablet" href="#" aria-label="顶部" onclick="$('html, body').animate({ scrollTop: 0 }, 'fast');" style="display:none;"><i class="fa-solid fa-chevron-up fa-lg"></i></a>
+  <span id="menu">
+    <span id="nav">
+      <ul>
+        <li><a href="/">首页</a></li>
+        <li><a href="/archives/">归档</a></li>
+        <li><a href="/categories/">分类</a></li>
+        <li><a href="/about/">关于</a></li>
+      </ul>
+    </span>
+    <br/>
+    <span id="actions">
+      <ul>
+        <li><a class="icon" aria-label="上一篇" href="/2026/09/12/stability-test-report/"><i class="fa-solid fa-chevron-left" aria-hidden="true" onmouseover="$('#i-prev').toggle();" onmouseout="$('#i-prev').toggle();"></i></a></li>
+        <li><a class="icon" aria-label="下一篇" href="/2026/06/22/go-context-timeout/"><i class="fa-solid fa-chevron-right" aria-hidden="true" onmouseover="$('#i-next').toggle();" onmouseout="$('#i-next').toggle();"></i></a></li>
+        <li><a class="icon" aria-label="返回顶部" href="#" onclick="$('html, body').animate({ scrollTop: 0 }, 'fast');"><i class="fa-solid fa-chevron-up" aria-hidden="true" onmouseover="$('#i-top').toggle();" onmouseout="$('#i-top').toggle();"></i></a></li>
+      </ul>
+      <span id="i-prev" class="info" style="display:none;">上一篇</span>
+      <span id="i-next" class="info" style="display:none;">下一篇</span>
+      <span id="i-top" class="info" style="display:none;">返回顶部</span>
+    </span>
+    <br/>
+  </span>
+</div>
+
+    <div class="content index py4 ">
+        <article class="post h-entry" itemscope itemtype="http://schema.org/BlogPosting">
+  <header>
+    <h1 class="posttitle p-name" itemprop="name headline">
+        国密 SM2/SM3 在可信数据存证中的应用
+    </h1>
+    <div class="meta">
+      <span class="author p-author h-card" itemprop="author" itemscope itemtype="http://schema.org/Person">
+        <span class="p-name" itemprop="name">zianCoderMan</span>
+      </span>
+    <div class="postdate">
+        <time datetime="2026-08-02T07:15:00.000Z" class="dt-published" itemprop="datePublished">2026-08-02</time>
+    </div>
+    <div class="article-category">
+        <i class="fa-solid fa-archive"></i>
+        <a class="category-link" href="/categories/%E4%BA%91%E8%BE%B9%E5%8D%8F%E5%90%8C/">云边协同</a>
+    </div>
+    <div class="article-tag">
+        <i class="fa-solid fa-tag"></i>
+        <a class="p-category" href="/tags/%E5%9B%BD%E5%AF%86/" rel="tag">国密</a>
+    </div>
+    </div>
+  </header>
+
+  <div class="content e-content" itemprop="articleBody">
+    <h4 id="为什么不是 RSA/SHA256："><a href="#%E4%B8%BA%E4%BB%80%E4%B9%88%E4%B8%8D%E6%98%AF%20RSA%2FSHA256%EF%BC%9A" class="headerlink" title="为什么不是 RSA/SHA256："></a>为什么不是 RSA/SHA256：</h4><p>电力行业的信息安全要求遵循国密标准体系，涉及关键信息基础设施的系统在密码应用上需要采用 SM2/SM3/SM4 等国产商用密码算法。对本系统而言真正用到的是两个：</p>
+<ul>
+<li><strong>SM3</strong>：密码杂凑算法，输出 256 位摘要，角色对标 SHA-256——负责<strong>数据完整性</strong>；</li>
+<li><strong>SM2</strong>：椭圆曲线公钥密码算法，角色对标 ECDSA——负责<strong>身份认证与签名</strong>。</li>
+</ul><span id="more"></span><h4 id="SM3：数据指纹与摘要链："><a href="#SM3%EF%BC%9A%E6%95%B0%E6%8D%AE%E6%8C%87%E7%BA%B9%E4%B8%8E%E6%91%98%E8%A6%81%E9%93%BE%EF%BC%9A" class="headerlink" title="SM3：数据指纹与摘要链："></a>SM3：数据指纹与摘要链：</h4><p>每一帧测量数据在边缘端生成时即计算 SM3 摘要，并且摘要之间链式关联——每一帧的摘要输入包含上一帧的摘要值：</p><figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">hash[n] = SM3( data[n] || hash[n-1] )</span><br></pre></td></tr></table></figure><p>这样任何一帧数据被篡改，其后所有帧的摘要都会失配，篡改行为一目了然。会话结束时，整条摘要链的最终值作为检定报告的锚点，随报告一起上链。</p><h4 id="SM2：边缘端签名："><a href="#SM2%EF%BC%9A%E8%BE%B9%E7%BC%98%E7%AB%AF%E7%AD%BE%E5%90%8D%EF%BC%9A" class="headerlink" title="SM2：边缘端签名："></a>SM2：边缘端签名：</h4><p>边缘网关持有设备唯一 SM2 私钥，每个采集会话的数据包附带签名；云端用注册阶段录入的公钥验签。Go 里用 <a href="https://github.com/tjfoc/gmsm" target="_blank" rel="noopener">tjfoc/gmsm</a> 库实现：</p><figure class="highlight go"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">import</span> (</span><br><span class="line">    <span class="string">&quot;github.com/tjfoc/gmsm/sm2&quot;</span></span><br><span class="line">    <span class="string">&quot;github.com/tjfoc/gmsm/sm3&quot;</span></span><br><span class="line">)</span><br><span class="line"></span><br><span class="line"><span class="comment">// 边缘端：计算 SM3 摘要并签名</span></span><br><span class="line"><span class="keyword">func</span> signPayload(priv *sm2.PrivateKey, payload []<span class="type">byte</span>) ([]<span class="type">byte</span>, <span class="type">string</span>, <span class="type">error</span>) {</span><br><span class="line">    h := sm3.New()</span><br><span class="line">    h.Write(payload)</span><br><span class="line">    digest := h.Sum(<span class="literal">nil</span>)          <span class="comment">// SM3 摘要，随数据一起上传</span></span><br><span class="line">    sig, err := priv.Sign(rand.Reader, digest, <span class="literal">nil</span>)</span><br><span class="line">    <span class="keyword">return</span> sig, hex.EncodeToString(digest), err</span><br><span class="line">}</span><br><span class="line"></span><br><span class="line"><span class="comment">// 云端：验签，公钥来自设备注册信息</span></span><br><span class="line"><span class="keyword">func</span> verifyPayload(pub *sm2.PublicKey, payload, sig []<span class="type">byte</span>) <span class="type">bool</span> {</span><br><span class="line">    h := sm3.New()</span><br><span class="line">    h.Write(payload)</span><br><span class="line">    <span class="keyword">return</span> pub.Verify(h.Sum(<span class="literal">nil</span>), sig)</span><br><span class="line">}</span><br></pre></td></tr></table></figure><h4 id="与 Fabric 的衔接："><a href="#%E4%B8%8E%20Fabric%20%E7%9A%84%E8%A1%94%E6%8E%A5%EF%BC%9A" class="headerlink" title="与 Fabric 的衔接："></a>与 Fabric 的衔接：</h4><p>Fabric 标准链路使用国际算法，国密改造有两条路线：替换整条 CA 与证书体系（工程量大），或在应用层先完成国密签名/摘要、链上只存结果（锚定方案）。本系统选择后者：<strong>链上锚定 SM3 摘要 + SM2 签名，验证逻辑封装在应用层与链码校验函数中</strong>。这样既满足密码合规要求，又不引入对 Fabric 底层的深度改造，是工程量和合规性之间的务实折中。</p><p>经验总结：密码学部分的代码要尽早固定接口、集中封装，切忌散落在业务代码里——签名验签只允许出现在统一的 <code>crypto</code> 包中，方便后续统一做密钥轮换与算法升级。</p>
+
+  </div>
+</article>
+
+          <div id="footer-post-container">
+  <div id="footer-post">
+    <div id="nav-footer" style="display: none">
+      <ul>
+          <li><a href="/">首页</a></li>
+          <li><a href="/archives/">归档</a></li>
+          <li><a href="/categories/">分类</a></li>
+          <li><a href="/about/">关于</a></li>
+      </ul>
+    </div>
+    <div id="actions-footer">
+        <a id="menu" class="icon" href="#" onclick="$('#nav-footer').toggle();return false;"><i class="fa-solid fa-bars fa-lg" aria-hidden="true"></i> 菜单</a>
+        <a id="top" style="display:none" class="icon" href="#" onclick="$('html, body').animate({ scrollTop: 0 }, 'fast');"><i class="fa-solid fa-chevron-up fa-lg" aria-hidden="true"></i> 返回顶部</a>
+    </div>
+  </div>
+</div>
+
+                <footer id="footer">
+  <div class="footer-left">
+    Copyright &copy;
+    2024 - 2026
+    zianCoderMan
+  </div>
+  <div class="footer-right">
+    <nav>
+      <ul>
+        <!--
+       --><!--
+     --><li><a href="/">首页</a></li><!--
+       --><!--
+     --><li><a href="/archives/">归档</a></li><!--
+       --><!--
+     --><li><a href="/categories/">分类</a></li><!--
+       --><!--
+     --><li><a href="/about/">关于</a></li><!--
+   -->
+      </ul>
+    </nav>
+  </div>
+</footer>
+
+    </div>
+    <!-- styles -->
+
+  <link rel="preload" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" crossorigin="anonymous" onload="this.onload=null;this.rel='stylesheet'"/>
+
+    <!-- jquery -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js" crossorigin="anonymous"></script>
+
+<script src="/js/main.js"></script>
+
+</body>
+</html>

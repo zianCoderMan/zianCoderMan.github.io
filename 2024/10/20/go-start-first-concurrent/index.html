@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang=zh>
+<head>
+    <!-- so meta -->
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="HandheldFriendly" content="True">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5" />
+    <meta name="description" content="Go 入门第一课：环境搭建、Go Modules 初始化，以及用 goroutine 与 WaitGroup 写出第一个并发程序。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="从零开始：Go 环境搭建与第一个并发程序">
+<meta property="og:url" content="https://ziancoderman.github.io/2024/10/20/go-start-first-concurrent/index.html">
+<meta property="og:site_name" content="zianCoderMan">
+<meta property="og:description" content="Go 入门第一课：环境搭建、Go Modules 初始化，以及用 goroutine 与 WaitGroup 写出第一个并发程序。">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2024-10-20T09:12:00.000Z">
+<meta property="article:modified_time" content="2024-10-20T09:12:00.000Z">
+<meta property="article:author" content="zianCoderMan">
+<meta property="article:tag" content="Go学习">
+<meta name="twitter:card" content="summary">
+      <link rel="shortcut icon" href="/images/favicon.ico">
+      <link rel="icon" type="image/png" href="/images/android-chrome-192x192.png" sizes="192x192">
+      <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon.png">
+    <!-- title -->
+    <title>从零开始：Go 环境搭建与第一个并发程序</title>
+    <!-- async scripts -->
+    <!-- Google Analytics -->
+    <!-- Umami Analytics -->
+    <!-- styles -->
+<link rel="stylesheet" href="/css/style.css">
+<link rel="stylesheet" href="/css/custom.css">
+    <!-- rss -->
+    <!-- mathjax -->
+  <link rel="stylesheet" href="/css/custom-font.css">
+<meta name="generator" content="Hexo 8.1.1"></head>
+
+<body class="max-width mx-auto px3 ltr">
+      <div id="header-post">
+  <a id="menu-icon" href="#" aria-label="目录"><i class="fa-solid fa-bars fa-lg"></i></a>
+  <a id="menu-icon-tablet" href="#" aria-label="目录"><i class="fa-solid fa-bars fa-lg"></i></a>
+  <a id="top-icon-tablet" href="#" aria-label="顶部" onclick="$('html, body').animate({ scrollTop: 0 }, 'fast');" style="display:none;"><i class="fa-solid fa-chevron-up fa-lg"></i></a>
+  <span id="menu">
+    <span id="nav">
+      <ul>
+        <li><a href="/">首页</a></li>
+        <li><a href="/archives/">归档</a></li>
+        <li><a href="/categories/">分类</a></li>
+        <li><a href="/about/">关于</a></li>
+      </ul>
+    </span>
+    <br/>
+    <span id="actions">
+      <ul>
+        <li><a class="icon" aria-label="上一篇" href="/2024/12/08/go-channel-guide/"><i class="fa-solid fa-chevron-left" aria-hidden="true" onmouseover="$('#i-prev').toggle();" onmouseout="$('#i-prev').toggle();"></i></a></li>
+        <li><a class="icon" aria-label="返回顶部" href="#" onclick="$('html, body').animate({ scrollTop: 0 }, 'fast');"><i class="fa-solid fa-chevron-up" aria-hidden="true" onmouseover="$('#i-top').toggle();" onmouseout="$('#i-top').toggle();"></i></a></li>
+      </ul>
+      <span id="i-prev" class="info" style="display:none;">上一篇</span>
+      <span id="i-next" class="info" style="display:none;">下一篇</span>
+      <span id="i-top" class="info" style="display:none;">返回顶部</span>
+    </span>
+    <br/>
+  </span>
+</div>
+
+    <div class="content index py4 ">
+        <article class="post h-entry" itemscope itemtype="http://schema.org/BlogPosting">
+  <header>
+    <h1 class="posttitle p-name" itemprop="name headline">
+        从零开始：Go 环境搭建与第一个并发程序
+    </h1>
+    <div class="meta">
+      <span class="author p-author h-card" itemprop="author" itemscope itemtype="http://schema.org/Person">
+        <span class="p-name" itemprop="name">zianCoderMan</span>
+      </span>
+    <div class="postdate">
+        <time datetime="2024-10-20T09:12:00.000Z" class="dt-published" itemprop="datePublished">2024-10-20</time>
+    </div>
+    <div class="article-category">
+        <i class="fa-solid fa-archive"></i>
+        <a class="category-link" href="/categories/Go/">Go</a>
+    </div>
+    <div class="article-tag">
+        <i class="fa-solid fa-tag"></i>
+        <a class="p-category" href="/tags/Go%E5%AD%A6%E4%B9%A0/" rel="tag">Go学习</a>
+    </div>
+    </div>
+  </header>
+
+  <div class="content e-content" itemprop="articleBody">
+    <h4 id="环境搭建："><a href="#%E7%8E%AF%E5%A2%83%E6%90%AD%E5%BB%BA%EF%BC%9A" class="headerlink" title="环境搭建："></a>环境搭建：</h4><p>到 <a href="https://go.dev/dl/" target="_blank" rel="noopener">go.dev/dl</a> 下载对应平台的安装包，装完后在终端里验证：</p><figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">$ go version</span><br><span class="line">go version go1.22.0 windows/amd64</span><br></pre></td></tr></table></figure><p>Go 1.16 之后默认开启 Modules 模式，不再依赖 GOPATH。新建项目目录，初始化一个模块：</p><figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">$ mkdir hello &amp;&amp; cd hello</span><br><span class="line">$ go mod init hello</span><br><span class="line">go: creating new go.mod: module hello</span><br></pre></td></tr></table></figure><p><code>go.mod</code> 里记录了模块名和依赖版本，所有依赖通过 <code>go get</code> / <code>go mod tidy</code> 管理即可。</p><span id="more"></span><h4 id="Hello World："><a href="#Hello%20World%EF%BC%9A" class="headerlink" title="Hello World："></a>Hello World：</h4><figure class="highlight go"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">package</span> main</span><br><span class="line"></span><br><span class="line"><span class="keyword">import</span> <span class="string">&quot;fmt&quot;</span></span><br><span class="line"></span><br><span class="line"><span class="keyword">func</span> main() {</span><br><span class="line">    fmt.Println(<span class="string">&quot;Hello, Go!&quot;</span>)</span><br><span class="line">}</span><br></pre></td></tr></table></figure><p>运行 <code>go run main.go</code> 或者 <code>go build</code> 编译成单个可执行文件。Go 编译出来的二进制没有运行时依赖，部署到边缘设备上非常省心——这也是后端和边缘计算场景偏爱它的原因之一。</p><h4 id="第一个并发程序："><a href="#%E7%AC%AC%E4%B8%80%E4%B8%AA%E5%B9%B6%E5%8F%91%E7%A8%8B%E5%BA%8F%EF%BC%9A" class="headerlink" title="第一个并发程序："></a>第一个并发程序：</h4><p>Go 的并发单元是 <strong>goroutine</strong>，用 <code>go</code> 关键字就能把一个函数丢进新的执行流里，成本只有几 KB 的栈，比线程轻得多。</p><p>不过主 goroutine 不会等其他 goroutine，程序一退出它们就没了。所以入门阶段最常用的同步工具是 <code>sync.WaitGroup</code>：</p><figure class="highlight go"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">package</span> main</span><br><span class="line"></span><br><span class="line"><span class="keyword">import</span> (</span><br><span class="line">    <span class="string">&quot;fmt&quot;</span></span><br><span class="line">    <span class="string">&quot;sync&quot;</span></span><br><span class="line">)</span><br><span class="line"></span><br><span class="line"><span class="keyword">func</span> worker(id <span class="type">int</span>, wg *sync.WaitGroup) {</span><br><span class="line">    <span class="keyword">defer</span> wg.Done() <span class="comment">// 计数器减一</span></span><br><span class="line">    fmt.Printf(<span class="string">&quot;worker %d start\n&quot;</span>, id)</span><br><span class="line">}</span><br><span class="line"></span><br><span class="line"><span class="keyword">func</span> main() {</span><br><span class="line">    <span class="keyword">var</span> wg sync.WaitGroup</span><br><span class="line">    <span class="keyword">for</span> i := 1; i &lt;= 5; i++ {</span><br><span class="line">        wg.Add(1) <span class="comment">// 计数器加一</span></span><br><span class="line">        <span class="keyword">go</span> worker(i, &amp;wg)</span><br><span class="line">    }</span><br><span class="line">    wg.Wait() <span class="comment">// 等计数器归零</span></span><br><span class="line">    fmt.Println(<span class="string">&quot;all workers done&quot;</span>)</span><br><span class="line">}</span><br></pre></td></tr></table></figure><p>几个新手最容易踩的点：</p>
+<ul>
+<li><code>wg.Add(1)</code> 必须在 <code>go</code> 语句之前调用，否则可能出现 Wait 提前返回的竞态；</li>
+<li>传给 goroutine 的 <code>WaitGroup</code> 要传指针（<code>&amp;wg</code>），传值会复制一份计数器，等于白等；</li>
+<li>循环变量捕获问题：Go 1.22 之前，<code>go func(){ fmt.Println(i) }()</code> 里拿到的 <code>i</code> 可能是循环结束后的最终值，需要 <code>i := i</code> 复制一份。</li>
+</ul><h4 id="下一步："><a href="#%E4%B8%8B%E4%B8%80%E6%AD%A5%EF%BC%9A" class="headerlink" title="下一步："></a>下一步：</h4><p>WaitGroup 解决的是「等它们做完」，但 goroutine 之间怎么传递数据？答案是 <strong>channel</strong>。「不要通过共享内存来通信，而要通过通信来共享内存」——下一篇我们会用 channel 重写这个例子。</p>
+
+  </div>
+</article>
+
+          <div id="footer-post-container">
+  <div id="footer-post">
+    <div id="nav-footer" style="display: none">
+      <ul>
+          <li><a href="/">首页</a></li>
+          <li><a href="/archives/">归档</a></li>
+          <li><a href="/categories/">分类</a></li>
+          <li><a href="/about/">关于</a></li>
+      </ul>
+    </div>
+    <div id="actions-footer">
+        <a id="menu" class="icon" href="#" onclick="$('#nav-footer').toggle();return false;"><i class="fa-solid fa-bars fa-lg" aria-hidden="true"></i> 菜单</a>
+        <a id="top" style="display:none" class="icon" href="#" onclick="$('html, body').animate({ scrollTop: 0 }, 'fast');"><i class="fa-solid fa-chevron-up fa-lg" aria-hidden="true"></i> 返回顶部</a>
+    </div>
+  </div>
+</div>
+
+                <footer id="footer">
+  <div class="footer-left">
+    Copyright &copy;
+    2024 - 2026
+    zianCoderMan
+  </div>
+  <div class="footer-right">
+    <nav>
+      <ul>
+        <!--
+       --><!--
+     --><li><a href="/">首页</a></li><!--
+       --><!--
+     --><li><a href="/archives/">归档</a></li><!--
+       --><!--
+     --><li><a href="/categories/">分类</a></li><!--
+       --><!--
+     --><li><a href="/about/">关于</a></li><!--
+   -->
+      </ul>
+    </nav>
+  </div>
+</footer>
+
+    </div>
+    <!-- styles -->
+
+  <link rel="preload" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" crossorigin="anonymous" onload="this.onload=null;this.rel='stylesheet'"/>
+
+    <!-- jquery -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js" crossorigin="anonymous"></script>
+
+<script src="/js/main.js"></script>
+
+</body>
+</html>

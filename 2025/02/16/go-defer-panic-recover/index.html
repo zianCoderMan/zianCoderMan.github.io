@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang=zh>
+<head>
+    <!-- so meta -->
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="HandheldFriendly" content="True">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5" />
+    <meta name="description" content="defer 后进先出、参数立即求值、命名返回值与 defer 修改返回值的原理，以及 recover 的正确用法。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="defer、panic 与 recover 的执行顺序详解">
+<meta property="og:url" content="https://ziancoderman.github.io/2025/02/16/go-defer-panic-recover/index.html">
+<meta property="og:site_name" content="zianCoderMan">
+<meta property="og:description" content="defer 后进先出、参数立即求值、命名返回值与 defer 修改返回值的原理，以及 recover 的正确用法。">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2025-02-16T02:55:00.000Z">
+<meta property="article:modified_time" content="2025-02-16T02:55:00.000Z">
+<meta property="article:author" content="zianCoderMan">
+<meta property="article:tag" content="Go学习">
+<meta property="article:tag" content="底层原理">
+<meta name="twitter:card" content="summary">
+      <link rel="shortcut icon" href="/images/favicon.ico">
+      <link rel="icon" type="image/png" href="/images/android-chrome-192x192.png" sizes="192x192">
+      <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon.png">
+    <!-- title -->
+    <title>defer、panic 与 recover 的执行顺序详解</title>
+    <!-- async scripts -->
+    <!-- Google Analytics -->
+    <!-- Umami Analytics -->
+    <!-- styles -->
+<link rel="stylesheet" href="/css/style.css">
+<link rel="stylesheet" href="/css/custom.css">
+    <!-- rss -->
+    <!-- mathjax -->
+  <link rel="stylesheet" href="/css/custom-font.css">
+<meta name="generator" content="Hexo 8.1.1"></head>
+
+<body class="max-width mx-auto px3 ltr">
+      <div id="header-post">
+  <a id="menu-icon" href="#" aria-label="目录"><i class="fa-solid fa-bars fa-lg"></i></a>
+  <a id="menu-icon-tablet" href="#" aria-label="目录"><i class="fa-solid fa-bars fa-lg"></i></a>
+  <a id="top-icon-tablet" href="#" aria-label="顶部" onclick="$('html, body').animate({ scrollTop: 0 }, 'fast');" style="display:none;"><i class="fa-solid fa-chevron-up fa-lg"></i></a>
+  <span id="menu">
+    <span id="nav">
+      <ul>
+        <li><a href="/">首页</a></li>
+        <li><a href="/archives/">归档</a></li>
+        <li><a href="/categories/">分类</a></li>
+        <li><a href="/about/">关于</a></li>
+      </ul>
+    </span>
+    <br/>
+    <span id="actions">
+      <ul>
+        <li><a class="icon" aria-label="上一篇" href="/2025/03/14/go-slice-map-internals/"><i class="fa-solid fa-chevron-left" aria-hidden="true" onmouseover="$('#i-prev').toggle();" onmouseout="$('#i-prev').toggle();"></i></a></li>
+        <li><a class="icon" aria-label="下一篇" href="/2024/12/08/go-channel-guide/"><i class="fa-solid fa-chevron-right" aria-hidden="true" onmouseover="$('#i-next').toggle();" onmouseout="$('#i-next').toggle();"></i></a></li>
+        <li><a class="icon" aria-label="返回顶部" href="#" onclick="$('html, body').animate({ scrollTop: 0 }, 'fast');"><i class="fa-solid fa-chevron-up" aria-hidden="true" onmouseover="$('#i-top').toggle();" onmouseout="$('#i-top').toggle();"></i></a></li>
+      </ul>
+      <span id="i-prev" class="info" style="display:none;">上一篇</span>
+      <span id="i-next" class="info" style="display:none;">下一篇</span>
+      <span id="i-top" class="info" style="display:none;">返回顶部</span>
+    </span>
+    <br/>
+  </span>
+</div>
+
+    <div class="content index py4 ">
+        <article class="post h-entry" itemscope itemtype="http://schema.org/BlogPosting">
+  <header>
+    <h1 class="posttitle p-name" itemprop="name headline">
+        defer、panic 与 recover 的执行顺序详解
+    </h1>
+    <div class="meta">
+      <span class="author p-author h-card" itemprop="author" itemscope itemtype="http://schema.org/Person">
+        <span class="p-name" itemprop="name">zianCoderMan</span>
+      </span>
+    <div class="postdate">
+        <time datetime="2025-02-16T02:55:00.000Z" class="dt-published" itemprop="datePublished">2025-02-16</time>
+    </div>
+    <div class="article-category">
+        <i class="fa-solid fa-archive"></i>
+        <a class="category-link" href="/categories/Go/">Go</a>
+    </div>
+    <div class="article-tag">
+        <i class="fa-solid fa-tag"></i>
+        <a class="p-category" href="/tags/Go%E5%AD%A6%E4%B9%A0/" rel="tag">Go学习</a>, <a class="p-category" href="/tags/%E5%BA%95%E5%B1%82%E5%8E%9F%E7%90%86/" rel="tag">底层原理</a>
+    </div>
+    </div>
+  </header>
+
+  <div class="content e-content" itemprop="articleBody">
+    <h4 id="defer 的三条铁律："><a href="#defer%20%E7%9A%84%E4%B8%89%E6%9D%A1%E9%93%81%E5%BE%8B%EF%BC%9A" class="headerlink" title="defer 的三条铁律："></a>defer 的三条铁律：</h4><p>defer 语句会把函数调用压入栈中，在<strong>外层函数返回时</strong>按<strong>后进先出</strong>执行。官方文档归纳为三条：</p><figure class="highlight go"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">func</span> demo() {</span><br><span class="line">    <span class="keyword">defer</span> fmt.Println(<span class="string">&quot;1&quot;</span>)</span><br><span class="line">    <span class="keyword">defer</span> fmt.Println(<span class="string">&quot;2&quot;</span>)</span><br><span class="line">    <span class="keyword">defer</span> fmt.Println(<span class="string">&quot;3&quot;</span>)</span><br><span class="line">    fmt.Println(<span class="string">&quot;0&quot;</span>)</span><br><span class="line">}</span><br><span class="line"><span class="comment">// 输出：0 3 2 1 —— defer 后进先出</span></span><br></pre></td></tr></table></figure><p>第二条铁律：<strong>defer 的参数在 defer 语句执行时立即求值</strong>，而不是真正调用时：</p><figure class="highlight go"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">func</span> demo2() {</span><br><span class="line">    i := 1</span><br><span class="line">    <span class="keyword">defer</span> fmt.Println(<span class="string">&quot;defer i =&quot;</span>, i) <span class="comment">// 立即求值：打印 1</span></span><br><span class="line">    i = 42</span><br><span class="line">    fmt.Println(<span class="string">&quot;now i =&quot;</span>, i)         <span class="comment">// 打印 42</span></span><br><span class="line">}</span><br></pre></td></tr></table></figure><span id="more"></span><h4 id="defer 与返回值："><a href="#defer%20%E4%B8%8E%E8%BF%94%E5%9B%9E%E5%80%BC%EF%BC%9A" class="headerlink" title="defer 与返回值："></a>defer 与返回值：</h4><p>第三条最容易被面试官追问：<strong>具名返回值会被 defer 修改</strong>。原理是 return 不是原子操作，它先给返回值赋值，再执行 defer，最后真正返回：</p><figure class="highlight go"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">func</span> f1() <span class="type">int</span> {</span><br><span class="line">    x := 0</span><br><span class="line">    <span class="keyword">defer</span> <span class="keyword">func</span>() { x++ }()</span><br><span class="line">    <span class="keyword">return</span> x <span class="comment">// 匿名返回值：先拷贝 x=0，defer 改 x 不影响结果 → 0</span></span><br><span class="line">}</span><br><span class="line"></span><br><span class="line"><span class="keyword">func</span> f2() (x <span class="type">int</span>) {</span><br><span class="line">    <span class="keyword">defer</span> <span class="keyword">func</span>() { x++ }()</span><br><span class="line">    <span class="keyword">return</span> 1 <span class="comment">// 具名返回值：return 1 后 defer 执行 x++ → 2</span></span><br><span class="line">}</span><br></pre></td></tr></table></figure><p><code>f1</code> 返回 0，<code>f2</code> 返回 2——区别只在返回值有没有名字。这个特性也是 Go 里「用 defer 收尾修改返回值」（如统一注入错误上下文）的实现基础。</p><h4 id="panic 与 recover："><a href="#panic%20%E4%B8%8E%20recover%EF%BC%9A" class="headerlink" title="panic 与 recover："></a>panic 与 recover：</h4><figure class="highlight go"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">func</span> safeDiv(a, b <span class="type">int</span>) (result <span class="type">int</span>, err <span class="type">error</span>) {</span><br><span class="line">    <span class="keyword">defer</span> <span class="keyword">func</span>() {</span><br><span class="line">        <span class="keyword">if</span> r := <span class="built_in">recover</span>(); r != <span class="literal">nil</span> {</span><br><span class="line">            err = fmt.Errorf(<span class="string">&quot;recovered: %v&quot;</span>, r)</span><br><span class="line">        }</span><br><span class="line">    }()</span><br><span class="line">    <span class="keyword">return</span> a / b, <span class="literal">nil</span> <span class="comment">// b=0 时 panic，被 defer 捕获转为 err</span></span><br><span class="line">}</span><br></pre></td></tr></table></figure><p>要点：</p>
+<ul>
+<li><code>recover</code> 只有在<strong>defer 函数中直接调用</strong>才生效，被普通函数包一层就失效；</li>
+<li>recover 之后函数正常返回，配合具名返回值可以把 panic 转成 error——HTTP 服务中间件里拦截 panic 正是这样做的；</li>
+<li>panic 只应该用于「程序级错误」：空指针、不可恢复的状态破坏。可预期的业务失败（文件不存在、输入非法）老老实实返回 error。</li>
+</ul><h4 id="性能提示："><a href="#%E6%80%A7%E8%83%BD%E6%8F%90%E7%A4%BA%EF%BC%9A" class="headerlink" title="性能提示："></a>性能提示：</h4><p>Go 1.14 之后 defer 优化为在栈帧上直接执行，常见场景开销已接近一次普通函数调用，热路径里也可以放心用了。但「整个循环体每轮都 defer」的老写法依旧要避免——资源不及时释放会累积，把 defer 放进循环内的匿名函数里才是正确姿势。</p>
+
+  </div>
+</article>
+
+          <div id="footer-post-container">
+  <div id="footer-post">
+    <div id="nav-footer" style="display: none">
+      <ul>
+          <li><a href="/">首页</a></li>
+          <li><a href="/archives/">归档</a></li>
+          <li><a href="/categories/">分类</a></li>
+          <li><a href="/about/">关于</a></li>
+      </ul>
+    </div>
+    <div id="actions-footer">
+        <a id="menu" class="icon" href="#" onclick="$('#nav-footer').toggle();return false;"><i class="fa-solid fa-bars fa-lg" aria-hidden="true"></i> 菜单</a>
+        <a id="top" style="display:none" class="icon" href="#" onclick="$('html, body').animate({ scrollTop: 0 }, 'fast');"><i class="fa-solid fa-chevron-up fa-lg" aria-hidden="true"></i> 返回顶部</a>
+    </div>
+  </div>
+</div>
+
+                <footer id="footer">
+  <div class="footer-left">
+    Copyright &copy;
+    2024 - 2026
+    zianCoderMan
+  </div>
+  <div class="footer-right">
+    <nav>
+      <ul>
+        <!--
+       --><!--
+     --><li><a href="/">首页</a></li><!--
+       --><!--
+     --><li><a href="/archives/">归档</a></li><!--
+       --><!--
+     --><li><a href="/categories/">分类</a></li><!--
+       --><!--
+     --><li><a href="/about/">关于</a></li><!--
+   -->
+      </ul>
+    </nav>
+  </div>
+</footer>
+
+    </div>
+    <!-- styles -->
+
+  <link rel="preload" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" crossorigin="anonymous" onload="this.onload=null;this.rel='stylesheet'"/>
+
+    <!-- jquery -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js" crossorigin="anonymous"></script>
+
+<script src="/js/main.js"></script>
+
+</body>
+</html>

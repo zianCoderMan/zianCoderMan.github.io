@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang=zh>
+<head>
+    <!-- so meta -->
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="HandheldFriendly" content="True">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5" />
+    <meta name="description" content="边缘端如何做到断网不丢数？用 Go + paho.mqtt 实现采集、本地缓存队列与断网恢复后的按序补传。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Go 实现 MQTT 边缘数据采集与断网补传">
+<meta property="og:url" content="https://ziancoderman.github.io/2026/05/10/go-mqtt-offline-retry/index.html">
+<meta property="og:site_name" content="zianCoderMan">
+<meta property="og:description" content="边缘端如何做到断网不丢数？用 Go + paho.mqtt 实现采集、本地缓存队列与断网恢复后的按序补传。">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-05-10T09:20:00.000Z">
+<meta property="article:modified_time" content="2026-05-10T09:20:00.000Z">
+<meta property="article:author" content="zianCoderMan">
+<meta property="article:tag" content="Go学习">
+<meta property="article:tag" content="边缘计算">
+<meta name="twitter:card" content="summary">
+      <link rel="shortcut icon" href="/images/favicon.ico">
+      <link rel="icon" type="image/png" href="/images/android-chrome-192x192.png" sizes="192x192">
+      <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon.png">
+    <!-- title -->
+    <title>Go 实现 MQTT 边缘数据采集与断网补传</title>
+    <!-- async scripts -->
+    <!-- Google Analytics -->
+    <!-- Umami Analytics -->
+    <!-- styles -->
+<link rel="stylesheet" href="/css/style.css">
+<link rel="stylesheet" href="/css/custom.css">
+    <!-- rss -->
+    <!-- mathjax -->
+  <link rel="stylesheet" href="/css/custom-font.css">
+<meta name="generator" content="Hexo 8.1.1"></head>
+
+<body class="max-width mx-auto px3 ltr">
+      <div id="header-post">
+  <a id="menu-icon" href="#" aria-label="目录"><i class="fa-solid fa-bars fa-lg"></i></a>
+  <a id="menu-icon-tablet" href="#" aria-label="目录"><i class="fa-solid fa-bars fa-lg"></i></a>
+  <a id="top-icon-tablet" href="#" aria-label="顶部" onclick="$('html, body').animate({ scrollTop: 0 }, 'fast');" style="display:none;"><i class="fa-solid fa-chevron-up fa-lg"></i></a>
+  <span id="menu">
+    <span id="nav">
+      <ul>
+        <li><a href="/">首页</a></li>
+        <li><a href="/archives/">归档</a></li>
+        <li><a href="/categories/">分类</a></li>
+        <li><a href="/about/">关于</a></li>
+      </ul>
+    </span>
+    <br/>
+    <span id="actions">
+      <ul>
+        <li><a class="icon" aria-label="上一篇" href="/2026/06/22/go-context-timeout/"><i class="fa-solid fa-chevron-left" aria-hidden="true" onmouseover="$('#i-prev').toggle();" onmouseout="$('#i-prev').toggle();"></i></a></li>
+        <li><a class="icon" aria-label="下一篇" href="/2026/03/08/fabric-chaincode-design/"><i class="fa-solid fa-chevron-right" aria-hidden="true" onmouseover="$('#i-next').toggle();" onmouseout="$('#i-next').toggle();"></i></a></li>
+        <li><a class="icon" aria-label="返回顶部" href="#" onclick="$('html, body').animate({ scrollTop: 0 }, 'fast');"><i class="fa-solid fa-chevron-up" aria-hidden="true" onmouseover="$('#i-top').toggle();" onmouseout="$('#i-top').toggle();"></i></a></li>
+      </ul>
+      <span id="i-prev" class="info" style="display:none;">上一篇</span>
+      <span id="i-next" class="info" style="display:none;">下一篇</span>
+      <span id="i-top" class="info" style="display:none;">返回顶部</span>
+    </span>
+    <br/>
+  </span>
+</div>
+
+    <div class="content index py4 ">
+        <article class="post h-entry" itemscope itemtype="http://schema.org/BlogPosting">
+  <header>
+    <h1 class="posttitle p-name" itemprop="name headline">
+        Go 实现 MQTT 边缘数据采集与断网补传
+    </h1>
+    <div class="meta">
+      <span class="author p-author h-card" itemprop="author" itemscope itemtype="http://schema.org/Person">
+        <span class="p-name" itemprop="name">zianCoderMan</span>
+      </span>
+    <div class="postdate">
+        <time datetime="2026-05-10T09:20:00.000Z" class="dt-published" itemprop="datePublished">2026-05-10</time>
+    </div>
+    <div class="article-category">
+        <i class="fa-solid fa-archive"></i>
+        <a class="category-link" href="/categories/Go/">Go</a>
+    </div>
+    <div class="article-tag">
+        <i class="fa-solid fa-tag"></i>
+        <a class="p-category" href="/tags/Go%E5%AD%A6%E4%B9%A0/" rel="tag">Go学习</a>, <a class="p-category" href="/tags/%E8%BE%B9%E7%BC%98%E8%AE%A1%E7%AE%97/" rel="tag">边缘计算</a>
+    </div>
+    </div>
+  </header>
+
+  <div class="content e-content" itemprop="articleBody">
+    <h4 id="需求：断网可以，丢数不行："><a href="#%E9%9C%80%E6%B1%82%EF%BC%9A%E6%96%AD%E7%BD%91%E5%8F%AF%E4%BB%A5%EF%BC%8C%E4%B8%A2%E6%95%B0%E4%B8%8D%E8%A1%8C%EF%BC%9A" class="headerlink" title="需求：断网可以，丢数不行："></a>需求：断网可以，丢数不行：</h4><p>变电站的现场网络环境并不理想，边缘网关经常遇到几分钟到几小时不等的断网。需求只有一句话：<strong>断网期间数据不能丢，恢复后按序补传到云端</strong>。拆开就是三件事：可靠采集、本地持久化队列、恢复后的补传调度。</p><span id="more"></span><h4 id="MQTT 接入层："><a href="#MQTT%20%E6%8E%A5%E5%85%A5%E5%B1%82%EF%BC%9A" class="headerlink" title="MQTT 接入层："></a>MQTT 接入层：</h4><p>采集侧用 <code>paho.mqtt.golang</code>，关键配置有三处：</p><figure class="highlight go"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><span class="line">opts := mqtt.NewClientOptions().</span><br><span class="line">    AddBroker(<span class="string">&quot;tls://cloud.example.com:8883&quot;</span>).</span><br><span class="line">    SetClientID(<span class="string">&quot;edge-gateway-01&quot;</span>).</span><br><span class="line">    SetCleanSession(<span class="literal">false</span>).          <span class="comment">// 会话保持：断网期间的订阅消息云端会暂存</span></span><br><span class="line">    SetAutoReconnect(<span class="literal">true</span>).          <span class="comment">// paho 自动重连</span></span><br><span class="line">    SetConnectRetry(<span class="literal">true</span>).</span><br><span class="line">    SetOnConnectHandler(onConnect).  <span class="comment">// 重连成功后的钩子：触发补传</span></span><br><span class="line">    SetConnectionLostHandler(onLost)</span><br><span class="line"></span><br><span class="line">client := mqtt.NewClient(opts)</span><br></pre></td></tr></table></figure><ul>
+<li><code>SetCleanSession(false)</code> 让 Broker 保留会话状态；</li>
+<li>发布时 QoS 设为 1，保证至少一次送达；</li>
+<li><strong>真正兜底的不是 QoS，而是本地队列</strong>——断网期间发布根本到不了 Broker。</li>
+</ul><h4 id="本地持久化队列："><a href="#%E6%9C%AC%E5%9C%B0%E6%8C%81%E4%B9%85%E5%8C%96%E9%98%9F%E5%88%97%EF%BC%9A" class="headerlink" title="本地持久化队列："></a>本地持久化队列：</h4><p>内存队列扛不住断电，采集到的数据先落盘（本地文件按天分片，每条带单调递增序号与 SM3 摘要），再由发送协程消费：</p><figure class="highlight go"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// 发送协程：网络正常时按序消费，失败即停止等待恢复</span></span><br><span class="line"><span class="keyword">func</span> senderLoop(store *Store, client mqtt.Client) {</span><br><span class="line">    <span class="keyword">for</span> {</span><br><span class="line">        rec, ok := store.Next()</span><br><span class="line">        <span class="keyword">if</span> !ok {</span><br><span class="line">            time.Sleep(time.Second)</span><br><span class="line">            <span class="keyword">continue</span></span><br><span class="line">        }</span><br><span class="line">        tok := client.Publish(<span class="string">&quot;meter/data&quot;</span>, 1, <span class="literal">false</span>, rec.Payload)</span><br><span class="line">        <span class="keyword">if</span> !tok.WaitTimeout(5*time.Second) || tok.Error() != <span class="literal">nil</span> {</span><br><span class="line">            store.Retry(rec) <span class="comment">// 发送失败：序号不推进，下次从这条继续</span></span><br><span class="line">            time.Sleep(3 * time.Second)</span><br><span class="line">            <span class="keyword">continue</span></span><br><span class="line">        }</span><br><span class="line">        store.Commit(rec.Seq) <span class="comment">// 成功才推进已发送序号</span></span><br><span class="line">    }</span><br><span class="line">}</span><br></pre></td></tr></table></figure><p>核心设计是<strong>「序号推进」语义</strong>：只有云端确认收到，本地已发送水位线才前进；中间任何失败，水位线不动，恢复后从断点继续——这就是「断点续传」的全部秘密。</p><h4 id="恢复后的补传与验证："><a href="#%E6%81%A2%E5%A4%8D%E5%90%8E%E7%9A%84%E8%A1%A5%E4%BC%A0%E4%B8%8E%E9%AA%8C%E8%AF%81%EF%BC%9A" class="headerlink" title="恢复后的补传与验证："></a>恢复后的补传与验证：</h4><p>重连回调里启动补传协程即可，发送循环天然按序追赶。云端对补传数据做两道校验：</p>
+<ol>
+<li>按 <code>设备 + 序号</code> 去重，幂等写入；</li>
+<li>重算 SM3 摘要与边缘签名比对，确认补传内容没有损坏。</li>
+</ol>
+<p>最终做了一轮 24 小时混沌测试：人为断网 12 次，共 380 万条数据，云端入库量与边缘采集量逐设备比对，<strong>零丢失</strong>。这个数字后来也成了项目验收里最有底气的一项。</p>
+
+  </div>
+</article>
+
+          <div id="footer-post-container">
+  <div id="footer-post">
+    <div id="nav-footer" style="display: none">
+      <ul>
+          <li><a href="/">首页</a></li>
+          <li><a href="/archives/">归档</a></li>
+          <li><a href="/categories/">分类</a></li>
+          <li><a href="/about/">关于</a></li>
+      </ul>
+    </div>
+    <div id="actions-footer">
+        <a id="menu" class="icon" href="#" onclick="$('#nav-footer').toggle();return false;"><i class="fa-solid fa-bars fa-lg" aria-hidden="true"></i> 菜单</a>
+        <a id="top" style="display:none" class="icon" href="#" onclick="$('html, body').animate({ scrollTop: 0 }, 'fast');"><i class="fa-solid fa-chevron-up fa-lg" aria-hidden="true"></i> 返回顶部</a>
+    </div>
+  </div>
+</div>
+
+                <footer id="footer">
+  <div class="footer-left">
+    Copyright &copy;
+    2024 - 2026
+    zianCoderMan
+  </div>
+  <div class="footer-right">
+    <nav>
+      <ul>
+        <!--
+       --><!--
+     --><li><a href="/">首页</a></li><!--
+       --><!--
+     --><li><a href="/archives/">归档</a></li><!--
+       --><!--
+     --><li><a href="/categories/">分类</a></li><!--
+       --><!--
+     --><li><a href="/about/">关于</a></li><!--
+   -->
+      </ul>
+    </nav>
+  </div>
+</footer>
+
+    </div>
+    <!-- styles -->
+
+  <link rel="preload" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" crossorigin="anonymous" onload="this.onload=null;this.rel='stylesheet'"/>
+
+    <!-- jquery -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js" crossorigin="anonymous"></script>
+
+<script src="/js/main.js"></script>
+
+</body>
+</html>

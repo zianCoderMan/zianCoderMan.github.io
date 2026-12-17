@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang=zh>
+<head>
+    <!-- so meta -->
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="HandheldFriendly" content="True">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5" />
+    <meta name="description" content="Go Interview Practice 第 7 题：从 mutex 计数器到 sliding window 限流器，练习并发安全与时间窗口设计。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Go 面试实战 #7.并发安全的计数器与限流器">
+<meta property="og:url" content="https://ziancoderman.github.io/2025/08/30/gip-counter-ratelimiter/index.html">
+<meta property="og:site_name" content="zianCoderMan">
+<meta property="og:description" content="Go Interview Practice 第 7 题：从 mutex 计数器到 sliding window 限流器，练习并发安全与时间窗口设计。">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2025-08-30T06:02:00.000Z">
+<meta property="article:modified_time" content="2025-08-30T06:02:00.000Z">
+<meta property="article:author" content="zianCoderMan">
+<meta property="article:tag" content="Go Interview Practice">
+<meta property="article:tag" content="Go学习">
+<meta name="twitter:card" content="summary">
+      <link rel="shortcut icon" href="/images/favicon.ico">
+      <link rel="icon" type="image/png" href="/images/android-chrome-192x192.png" sizes="192x192">
+      <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon.png">
+    <!-- title -->
+    <title>Go 面试实战 #7.并发安全的计数器与限流器</title>
+    <!-- async scripts -->
+    <!-- Google Analytics -->
+    <!-- Umami Analytics -->
+    <!-- styles -->
+<link rel="stylesheet" href="/css/style.css">
+<link rel="stylesheet" href="/css/custom.css">
+    <!-- rss -->
+    <!-- mathjax -->
+  <link rel="stylesheet" href="/css/custom-font.css">
+<meta name="generator" content="Hexo 8.1.1"></head>
+
+<body class="max-width mx-auto px3 ltr">
+      <div id="header-post">
+  <a id="menu-icon" href="#" aria-label="目录"><i class="fa-solid fa-bars fa-lg"></i></a>
+  <a id="menu-icon-tablet" href="#" aria-label="目录"><i class="fa-solid fa-bars fa-lg"></i></a>
+  <a id="top-icon-tablet" href="#" aria-label="顶部" onclick="$('html, body').animate({ scrollTop: 0 }, 'fast');" style="display:none;"><i class="fa-solid fa-chevron-up fa-lg"></i></a>
+  <span id="menu">
+    <span id="nav">
+      <ul>
+        <li><a href="/">首页</a></li>
+        <li><a href="/archives/">归档</a></li>
+        <li><a href="/categories/">分类</a></li>
+        <li><a href="/about/">关于</a></li>
+      </ul>
+    </span>
+    <br/>
+    <span id="actions">
+      <ul>
+        <li><a class="icon" aria-label="上一篇" href="/2025/09/20/21-merge-two-sorted-lists/"><i class="fa-solid fa-chevron-left" aria-hidden="true" onmouseover="$('#i-prev').toggle();" onmouseout="$('#i-prev').toggle();"></i></a></li>
+        <li><a class="icon" aria-label="下一篇" href="/2025/06/21/146-lru-cache/"><i class="fa-solid fa-chevron-right" aria-hidden="true" onmouseover="$('#i-next').toggle();" onmouseout="$('#i-next').toggle();"></i></a></li>
+        <li><a class="icon" aria-label="返回顶部" href="#" onclick="$('html, body').animate({ scrollTop: 0 }, 'fast');"><i class="fa-solid fa-chevron-up" aria-hidden="true" onmouseover="$('#i-top').toggle();" onmouseout="$('#i-top').toggle();"></i></a></li>
+      </ul>
+      <span id="i-prev" class="info" style="display:none;">上一篇</span>
+      <span id="i-next" class="info" style="display:none;">下一篇</span>
+      <span id="i-top" class="info" style="display:none;">返回顶部</span>
+    </span>
+    <br/>
+  </span>
+</div>
+
+    <div class="content index py4 ">
+        <article class="post h-entry" itemscope itemtype="http://schema.org/BlogPosting">
+  <header>
+    <h1 class="posttitle p-name" itemprop="name headline">
+        Go 面试实战 #7.并发安全的计数器与限流器
+    </h1>
+    <div class="meta">
+      <span class="author p-author h-card" itemprop="author" itemscope itemtype="http://schema.org/Person">
+        <span class="p-name" itemprop="name">zianCoderMan</span>
+      </span>
+    <div class="postdate">
+        <time datetime="2025-08-30T06:02:00.000Z" class="dt-published" itemprop="datePublished">2025-08-30</time>
+    </div>
+    <div class="article-category">
+        <i class="fa-solid fa-archive"></i>
+        <a class="category-link" href="/categories/Go/">Go</a>
+    </div>
+    <div class="article-tag">
+        <i class="fa-solid fa-tag"></i>
+        <a class="p-category" href="/tags/Go-Interview-Practice/" rel="tag">Go Interview Practice</a>, <a class="p-category" href="/tags/Go%E5%AD%A6%E4%B9%A0/" rel="tag">Go学习</a>
+    </div>
+    </div>
+  </header>
+
+  <div class="content e-content" itemprop="articleBody">
+    <h4 id="题目要求："><a href="#%E9%A2%98%E7%9B%AE%E8%A6%81%E6%B1%82%EF%BC%9A" class="headerlink" title="题目要求："></a>题目要求：</h4><p>实现一个并发安全的计数器组件，并在此基础上实现一个<strong>滑动窗口限流器</strong>：允许在任意 1 秒的时间窗口内最多通过 N 次请求，超出则拒绝。</p><span id="more"></span><h4 id="第一层：并发安全计数器："><a href="#%E7%AC%AC%E4%B8%80%E5%B1%82%EF%BC%9A%E5%B9%B6%E5%8F%91%E5%AE%89%E5%85%A8%E8%AE%A1%E6%95%B0%E5%99%A8%EF%BC%9A" class="headerlink" title="第一层：并发安全计数器："></a>第一层：并发安全计数器：</h4><p>最朴素的做法是 <code>sync.Mutex</code> 保护一个 int：</p><figure class="highlight go"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">type</span> Counter <span class="keyword">struct</span> {</span><br><span class="line">    mu sync.Mutex</span><br><span class="line">    n  <span class="type">int</span></span><br><span class="line">}</span><br><span class="line"></span><br><span class="line"><span class="keyword">func</span> (c *Counter) Inc() {</span><br><span class="line">    c.mu.Lock()</span><br><span class="line">    c.n++</span><br><span class="line">    c.mu.Unlock()</span><br><span class="line">}</span><br><span class="line"></span><br><span class="line"><span class="keyword">func</span> (c *Counter) Value() <span class="type">int</span> {</span><br><span class="line">    c.mu.Lock()</span><br><span class="line">    <span class="keyword">defer</span> c.mu.Unlock()</span><br><span class="line">    <span class="keyword">return</span> c.n</span><br><span class="line">}</span><br></pre></td></tr></table></figure><p>纯计数场景其实有更轻的方案——<code>atomic</code>：</p><figure class="highlight go"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">type</span> Counter <span class="keyword">struct</span> {</span><br><span class="line">    n atomic.Int64</span><br><span class="line">}</span><br><span class="line"></span><br><span class="line"><span class="keyword">func</span> (c *Counter) Inc()   { c.n.Add(1) }</span><br><span class="line"><span class="keyword">func</span> (c *Counter) Value() <span class="type">int64</span> { <span class="keyword">return</span> c.n.Load() }</span><br></pre></td></tr></table></figure><p>经验法则：<strong>保护的是单个数值就用 atomic，保护的是多个字段组成的不变量就用 mutex</strong>。mutex 的真正价值是让一组操作成为原子的，而不是仅仅「防并发写」。</p><h4 id="第二层：滑动窗口限流器："><a href="#%E7%AC%AC%E4%BA%8C%E5%B1%82%EF%BC%9A%E6%BB%91%E5%8A%A8%E7%AA%97%E5%8F%A3%E9%99%90%E6%B5%81%E5%99%A8%EF%BC%9A" class="headerlink" title="第二层：滑动窗口限流器："></a>第二层：滑动窗口限流器：</h4><p>思路：把最近 1 秒内的请求时间戳放进一个队列，每次请求先清掉过期的，再看队列长度是否超限：</p><figure class="highlight go"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">type</span> Limiter <span class="keyword">struct</span> {</span><br><span class="line">    mu   sync.Mutex</span><br><span class="line">    win  time.Duration</span><br><span class="line">    max  <span class="type">int</span></span><br><span class="line">    ts   []time.Time</span><br><span class="line">}</span><br><span class="line"></span><br><span class="line"><span class="keyword">func</span> (l *Limiter) Allow() <span class="type">bool</span> {</span><br><span class="line">    now := time.Now()</span><br><span class="line">    l.mu.Lock()</span><br><span class="line">    <span class="keyword">defer</span> l.mu.Unlock()</span><br><span class="line">    <span class="comment">// 清理窗口外的过期记录</span></span><br><span class="line">    i := 0</span><br><span class="line">    <span class="keyword">for</span> ; i &lt; <span class="built_in">len</span>(l.ts) &amp;&amp; now.Sub(l.ts[i]) &gt; l.win; i++ {</span><br><span class="line">    }</span><br><span class="line">    l.ts = l.ts[i:]</span><br><span class="line">    <span class="keyword">if</span> <span class="built_in">len</span>(l.ts) &gt;= l.max {</span><br><span class="line">        <span class="keyword">return</span> <span class="literal">false</span></span><br><span class="line">    }</span><br><span class="line">    l.ts = <span class="built_in">append</span>(l.ts, now)</span><br><span class="line">    <span class="keyword">return</span> <span class="literal">true</span></span><br><span class="line">}</span><br></pre></td></tr></table></figure><h4 id="测试与取舍："><a href="#%E6%B5%8B%E8%AF%95%E4%B8%8E%E5%8F%96%E8%88%8D%EF%BC%9A" class="headerlink" title="测试与取舍："></a>测试与取舍：</h4><p>并发测试记得开 <code>-race</code>：<code>go test -race ./...</code>，数据竞争在压测下才容易暴露。工程上更好的实现是<strong>令牌桶或 GCRA</strong>（如 <code>golang.org/x/time/rate</code>），空间 O(1) 且对突发流量更友好；本题的队列式滑动窗口胜在直观，适合理解「窗口统计」的本质。两个方向的取舍值得在面试里主动讲出来。</p>
+
+  </div>
+</article>
+
+          <div id="footer-post-container">
+  <div id="footer-post">
+    <div id="nav-footer" style="display: none">
+      <ul>
+          <li><a href="/">首页</a></li>
+          <li><a href="/archives/">归档</a></li>
+          <li><a href="/categories/">分类</a></li>
+          <li><a href="/about/">关于</a></li>
+      </ul>
+    </div>
+    <div id="actions-footer">
+        <a id="menu" class="icon" href="#" onclick="$('#nav-footer').toggle();return false;"><i class="fa-solid fa-bars fa-lg" aria-hidden="true"></i> 菜单</a>
+        <a id="top" style="display:none" class="icon" href="#" onclick="$('html, body').animate({ scrollTop: 0 }, 'fast');"><i class="fa-solid fa-chevron-up fa-lg" aria-hidden="true"></i> 返回顶部</a>
+    </div>
+  </div>
+</div>
+
+                <footer id="footer">
+  <div class="footer-left">
+    Copyright &copy;
+    2024 - 2026
+    zianCoderMan
+  </div>
+  <div class="footer-right">
+    <nav>
+      <ul>
+        <!--
+       --><!--
+     --><li><a href="/">首页</a></li><!--
+       --><!--
+     --><li><a href="/archives/">归档</a></li><!--
+       --><!--
+     --><li><a href="/categories/">分类</a></li><!--
+       --><!--
+     --><li><a href="/about/">关于</a></li><!--
+   -->
+      </ul>
+    </nav>
+  </div>
+</footer>
+
+    </div>
+    <!-- styles -->
+
+  <link rel="preload" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" crossorigin="anonymous" onload="this.onload=null;this.rel='stylesheet'"/>
+
+    <!-- jquery -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js" crossorigin="anonymous"></script>
+
+<script src="/js/main.js"></script>
+
+</body>
+</html>

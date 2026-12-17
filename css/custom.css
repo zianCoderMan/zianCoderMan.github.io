@@ -1,0 +1,64 @@
+/* custom.css —— zianCoderMan 站点微调样式（叠加在主题之上，克制、低侵入） */
+
+html {
+  scroll-behavior: smooth;
+}
+
+::selection {
+  background: rgba(106, 127, 155, 0.35);
+}
+
+/* 头像圆角与悬浮 */
+#logo {
+  border-radius: 50%;
+  border: 2px solid rgba(128, 128, 128, 0.25);
+  transition: transform 0.3s ease, border-color 0.3s ease;
+}
+#logo:hover {
+  transform: scale(1.06);
+  border-color: rgba(128, 128, 128, 0.5);
+}
+
+/* 主页统计徽章 */
+.home-stats,
+.skill-badges {
+  margin: 10px 0;
+}
+.badge {
+  display: inline-block;
+  padding: 3px 12px;
+  margin: 3px 6px 3px 0;
+  border-radius: 999px;
+  background: rgba(120, 130, 140, 0.12);
+  font-size: 0.85em;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+.badge i {
+  opacity: 0.75;
+  margin-right: 4px;
+}
+
+/* 标签云圆角化 */
+.widget.tagcloud a {
+  display: inline-block;
+  padding: 2px 10px;
+  margin: 3px 6px 3px 0;
+  border-radius: 999px;
+  background: rgba(120, 130, 140, 0.12);
+  transition: background 0.2s ease;
+}
+.widget.tagcloud a:hover {
+  background: rgba(120, 130, 140, 0.28);
+  text-decoration: none;
+}
+
+/* 列表项悬浮反馈 */
+.post-item a {
+  transition: color 0.15s ease;
+}
+
+/* 文章标题下分隔渐弱 */
+.posttitle {
+  margin-bottom: 6px;
+}

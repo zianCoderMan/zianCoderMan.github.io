@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang=zh>
+<head>
+    <!-- so meta -->
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="HandheldFriendly" content="True">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5" />
+    <meta name="description" content="用 uni-app 做证书扫码查验：请求封装、扫码 API 的坑，以及和云端查验接口联调时的跨域与证书校验问题。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="uni-app 移动端证书查验页开发记">
+<meta property="og:url" content="https://ziancoderman.github.io/2026/10/18/uniapp-cert-verify/index.html">
+<meta property="og:site_name" content="zianCoderMan">
+<meta property="og:description" content="用 uni-app 做证书扫码查验：请求封装、扫码 API 的坑，以及和云端查验接口联调时的跨域与证书校验问题。">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-10-18T03:40:00.000Z">
+<meta property="article:modified_time" content="2026-10-18T03:40:00.000Z">
+<meta property="article:author" content="zianCoderMan">
+<meta property="article:tag" content="uni-app">
+<meta name="twitter:card" content="summary">
+      <link rel="shortcut icon" href="/images/favicon.ico">
+      <link rel="icon" type="image/png" href="/images/android-chrome-192x192.png" sizes="192x192">
+      <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon.png">
+    <!-- title -->
+    <title>uni-app 移动端证书查验页开发记</title>
+    <!-- async scripts -->
+    <!-- Google Analytics -->
+    <!-- Umami Analytics -->
+    <!-- styles -->
+<link rel="stylesheet" href="/css/style.css">
+<link rel="stylesheet" href="/css/custom.css">
+    <!-- rss -->
+    <!-- mathjax -->
+  <link rel="stylesheet" href="/css/custom-font.css">
+<meta name="generator" content="Hexo 8.1.1"></head>
+
+<body class="max-width mx-auto px3 ltr">
+      <div id="header-post">
+  <a id="menu-icon" href="#" aria-label="目录"><i class="fa-solid fa-bars fa-lg"></i></a>
+  <a id="menu-icon-tablet" href="#" aria-label="目录"><i class="fa-solid fa-bars fa-lg"></i></a>
+  <a id="top-icon-tablet" href="#" aria-label="顶部" onclick="$('html, body').animate({ scrollTop: 0 }, 'fast');" style="display:none;"><i class="fa-solid fa-chevron-up fa-lg"></i></a>
+  <span id="menu">
+    <span id="nav">
+      <ul>
+        <li><a href="/">首页</a></li>
+        <li><a href="/archives/">归档</a></li>
+        <li><a href="/categories/">分类</a></li>
+        <li><a href="/about/">关于</a></li>
+      </ul>
+    </span>
+    <br/>
+    <span id="actions">
+      <ul>
+        <li><a class="icon" aria-label="下一篇" href="/2026/09/12/stability-test-report/"><i class="fa-solid fa-chevron-right" aria-hidden="true" onmouseover="$('#i-next').toggle();" onmouseout="$('#i-next').toggle();"></i></a></li>
+        <li><a class="icon" aria-label="返回顶部" href="#" onclick="$('html, body').animate({ scrollTop: 0 }, 'fast');"><i class="fa-solid fa-chevron-up" aria-hidden="true" onmouseover="$('#i-top').toggle();" onmouseout="$('#i-top').toggle();"></i></a></li>
+      </ul>
+      <span id="i-prev" class="info" style="display:none;">上一篇</span>
+      <span id="i-next" class="info" style="display:none;">下一篇</span>
+      <span id="i-top" class="info" style="display:none;">返回顶部</span>
+    </span>
+    <br/>
+  </span>
+</div>
+
+    <div class="content index py4 ">
+        <article class="post h-entry" itemscope itemtype="http://schema.org/BlogPosting">
+  <header>
+    <h1 class="posttitle p-name" itemprop="name headline">
+        uni-app 移动端证书查验页开发记
+    </h1>
+    <div class="meta">
+      <span class="author p-author h-card" itemprop="author" itemscope itemtype="http://schema.org/Person">
+        <span class="p-name" itemprop="name">zianCoderMan</span>
+      </span>
+    <div class="postdate">
+        <time datetime="2026-10-18T03:40:00.000Z" class="dt-published" itemprop="datePublished">2026-10-18</time>
+    </div>
+    <div class="article-category">
+        <i class="fa-solid fa-archive"></i>
+        <a class="category-link" href="/categories/%E4%BA%91%E8%BE%B9%E5%8D%8F%E5%90%8C/">云边协同</a>
+    </div>
+    <div class="article-tag">
+        <i class="fa-solid fa-tag"></i>
+        <a class="p-category" href="/tags/uni-app/" rel="tag">uni-app</a>
+    </div>
+    </div>
+  </header>
+
+  <div class="content e-content" itemprop="articleBody">
+    <h4 id="需求：扫码即验真："><a href="#%E9%9C%80%E6%B1%82%EF%BC%9A%E6%89%AB%E7%A0%81%E5%8D%B3%E9%AA%8C%E7%9C%9F%EF%BC%9A" class="headerlink" title="需求：扫码即验真："></a>需求：扫码即验真：</h4><p>检定证书最终要给现场人员用：拿出手机扫证书上的二维码，两秒内给出「真 / 伪 / 已注销」的结论，并展示关键信息。移动端选了 <strong>uni-app</strong>——一套代码同时编译到 H5 与 App，方便现场直接用浏览器或装 App。</p><span id="more"></span><h4 id="页面与请求封装："><a href="#%E9%A1%B5%E9%9D%A2%E4%B8%8E%E8%AF%B7%E6%B1%82%E5%B0%81%E8%A3%85%EF%BC%9A" class="headerlink" title="页面与请求封装："></a>页面与请求封装：</h4><p>查验页的流程很简单：调起扫码 → 解析出证书编号 → 请求云端查验接口 → 渲染结果。先把 <code>uni.request</code> 封装出统一的拦截器：</p><figure class="highlight javascript"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br></pre></td><td class="code"><pre><span class="line">const request = (options) =&gt; {</span><br><span class="line">  return new Promise((resolve, reject) =&gt; {</span><br><span class="line">    uni.request({</span><br><span class="line">      url: BASE_URL + options.url,</span><br><span class="line">      method: options.method || &#x27;GET&#x27;,</span><br><span class="line">      data: options.data || {},</span><br><span class="line">      header: { &#x27;Authorization&#x27;: uni.getStorageSync(&#x27;token&#x27;) },</span><br><span class="line">      success: (res) =&gt; {</span><br><span class="line">        if (res.statusCode === 200) resolve(res.data);</span><br><span class="line">        else reject(new Error(&#x27;HTTP &#x27; + res.statusCode));</span><br><span class="line">      },</span><br><span class="line">      fail: reject,</span><br><span class="line">    });</span><br><span class="line">  });</span><br><span class="line">};</span><br><span class="line"></span><br><span class="line">// 查验核心调用</span><br><span class="line">async function verify(certId) {</span><br><span class="line">  const res = await request({ url: &#x27;/api/cert/verify?certId=&#x27; + certId });</span><br><span class="line">  // res.onChain = true 表示链上存在且哈希一致</span><br><span class="line">  return res;</span><br><span class="line">}</span><br></pre></td></tr></table></figure><p>结果页用三个状态卡片区分：链上存在且哈希一致（有效）、链上不存在（疑似伪造）、状态为注销（已失效）。<strong>结论文案必须克制</strong>——「哈希不一致」和「证书伪造」是两回事，界面上如实描述链上比对结果，判断交给使用者。</p><h4 id="扫码的坑："><a href="#%E6%89%AB%E7%A0%81%E7%9A%84%E5%9D%91%EF%BC%9A" class="headerlink" title="扫码的坑："></a>扫码的坑：</h4><ul>
+<li><code>uni.scanCode</code> 只有 App 端和部分小程序端支持，H5 端要用摄像头 + <code>BarcodeDetector</code> 降级方案，判断条件用 <code>uni.getSystemInfoSync().uniPlatform</code> 分支处理；</li>
+<li>二维码内容要设计成<strong>短链接而不是裸证书编号</strong>，这样把二维码贴到任何扫码器上都能跳到查验页，泛用性好得多；</li>
+<li>App 端打包后记得在 manifest 里声明摄像头权限，否则真机上扫码直接静默失败。</li>
+</ul><h4 id="联调的两个教训："><a href="#%E8%81%94%E8%B0%83%E7%9A%84%E4%B8%A4%E4%B8%AA%E6%95%99%E8%AE%AD%EF%BC%9A" class="headerlink" title="联调的两个教训："></a>联调的两个教训：</h4><p>一是<strong>跨域</strong>：H5 调试时本地 dev server 要配 proxy，指向云端查验服务的地址，真机预览时再切回直连域名；二是 <strong>HTTPS 证书校验</strong>：App 端请求自签名域名的 https 接口会直接失败，联调阶段用 <code>sslVerify: false</code>，但上线前必须换回，这是安全底线。</p><p>至此，从边缘采集、上链存证到移动查验的全链路都打通了。回头看这个项目，最大的收获是理解了「可信」不是一个加密算法，而是一整套从设备身份到链上锚定、再到第三方可独立验证的设计闭环。</p>
+
+  </div>
+</article>
+
+          <div id="footer-post-container">
+  <div id="footer-post">
+    <div id="nav-footer" style="display: none">
+      <ul>
+          <li><a href="/">首页</a></li>
+          <li><a href="/archives/">归档</a></li>
+          <li><a href="/categories/">分类</a></li>
+          <li><a href="/about/">关于</a></li>
+      </ul>
+    </div>
+    <div id="actions-footer">
+        <a id="menu" class="icon" href="#" onclick="$('#nav-footer').toggle();return false;"><i class="fa-solid fa-bars fa-lg" aria-hidden="true"></i> 菜单</a>
+        <a id="top" style="display:none" class="icon" href="#" onclick="$('html, body').animate({ scrollTop: 0 }, 'fast');"><i class="fa-solid fa-chevron-up fa-lg" aria-hidden="true"></i> 返回顶部</a>
+    </div>
+  </div>
+</div>
+
+                <footer id="footer">
+  <div class="footer-left">
+    Copyright &copy;
+    2024 - 2026
+    zianCoderMan
+  </div>
+  <div class="footer-right">
+    <nav>
+      <ul>
+        <!--
+       --><!--
+     --><li><a href="/">首页</a></li><!--
+       --><!--
+     --><li><a href="/archives/">归档</a></li><!--
+       --><!--
+     --><li><a href="/categories/">分类</a></li><!--
+       --><!--
+     --><li><a href="/about/">关于</a></li><!--
+   -->
+      </ul>
+    </nav>
+  </div>
+</footer>
+
+    </div>
+    <!-- styles -->
+
+  <link rel="preload" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" crossorigin="anonymous" onload="this.onload=null;this.rel='stylesheet'"/>
+
+    <!-- jquery -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js" crossorigin="anonymous"></script>
+
+<script src="/js/main.js"></script>
+
+</body>
+</html>
