@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang=zh>
+<head>
+    <!-- so meta -->
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="HandheldFriendly" content="True">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5" />
+    <meta name="description" content="多智能体自主博弈 + LLM 可配置接入 + 时序回放 + 3D 可视化：一次 AI 协作开发的完整复盘。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="用 Vibe Coding 造一个多智能体星球文明沙盒">
+<meta property="og:url" content="https://ziancoderman.github.io/2026/12/22/random-planet-civ-sandbox/index.html">
+<meta property="og:site_name" content="zianCoderMan">
+<meta property="og:description" content="多智能体自主博弈 + LLM 可配置接入 + 时序回放 + 3D 可视化：一次 AI 协作开发的完整复盘。">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-12-22T09:30:00.000Z">
+<meta property="article:modified_time" content="2026-12-22T09:30:00.000Z">
+<meta property="article:author" content="zianCoderMan">
+<meta property="article:tag" content="Vibe Coding">
+<meta property="article:tag" content="JavaScript">
+<meta name="twitter:card" content="summary">
+      <link rel="shortcut icon" href="/images/favicon.ico">
+      <link rel="icon" type="image/png" href="/images/android-chrome-192x192.png" sizes="192x192">
+      <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon.png">
+    <!-- title -->
+    <title>用 Vibe Coding 造一个多智能体星球文明沙盒</title>
+    <!-- async scripts -->
+    <!-- Google Analytics -->
+    <!-- Umami Analytics -->
+    <!-- styles -->
+<link rel="stylesheet" href="/css/style.css">
+<link rel="stylesheet" href="/css/custom.css">
+    <!-- rss -->
+    <!-- mathjax -->
+  <link rel="stylesheet" href="/css/custom-font.css">
+<meta name="generator" content="Hexo 8.1.1"></head>
+
+<body class="max-width mx-auto px3 ltr">
+      <div id="header-post">
+  <a id="menu-icon" href="#" aria-label="目录"><i class="fa-solid fa-bars fa-lg"></i></a>
+  <a id="menu-icon-tablet" href="#" aria-label="目录"><i class="fa-solid fa-bars fa-lg"></i></a>
+  <a id="top-icon-tablet" href="#" aria-label="顶部" onclick="$('html, body').animate({ scrollTop: 0 }, 'fast');" style="display:none;"><i class="fa-solid fa-chevron-up fa-lg"></i></a>
+  <span id="menu">
+    <span id="nav">
+      <ul>
+        <li><a href="/">首页</a></li>
+        <li><a href="/archives/">归档</a></li>
+        <li><a href="/categories/">分类</a></li>
+        <li><a href="/about/">关于</a></li>
+      </ul>
+    </span>
+    <br/>
+    <span id="actions">
+      <ul>
+        <li><a class="icon" aria-label="下一篇" href="/2026/10/18/uniapp-cert-verify/"><i class="fa-solid fa-chevron-right" aria-hidden="true" onmouseover="$('#i-next').toggle();" onmouseout="$('#i-next').toggle();"></i></a></li>
+        <li><a class="icon" aria-label="返回顶部" href="#" onclick="$('html, body').animate({ scrollTop: 0 }, 'fast');"><i class="fa-solid fa-chevron-up" aria-hidden="true" onmouseover="$('#i-top').toggle();" onmouseout="$('#i-top').toggle();"></i></a></li>
+      </ul>
+      <span id="i-prev" class="info" style="display:none;">上一篇</span>
+      <span id="i-next" class="info" style="display:none;">下一篇</span>
+      <span id="i-top" class="info" style="display:none;">返回顶部</span>
+    </span>
+    <br/>
+  </span>
+</div>
+
+    <div class="content index py4 ">
+        <article class="post h-entry" itemscope itemtype="http://schema.org/BlogPosting">
+  <header>
+    <h1 class="posttitle p-name" itemprop="name headline">
+        用 Vibe Coding 造一个多智能体星球文明沙盒
+    </h1>
+    <div class="meta">
+      <span class="author p-author h-card" itemprop="author" itemscope itemtype="http://schema.org/Person">
+        <span class="p-name" itemprop="name">zianCoderMan</span>
+      </span>
+    <div class="postdate">
+        <time datetime="2026-12-22T09:30:00.000Z" class="dt-published" itemprop="datePublished">2026-12-22</time>
+    </div>
+    <div class="article-category">
+        <i class="fa-solid fa-archive"></i>
+        <a class="category-link" href="/categories/VibeCoding/">VibeCoding</a>
+    </div>
+    <div class="article-tag">
+        <i class="fa-solid fa-tag"></i>
+        <a class="p-category" href="/tags/Vibe-Coding/" rel="tag">Vibe Coding</a>, <a class="p-category" href="/tags/JavaScript/" rel="tag">JavaScript</a>
+    </div>
+    </div>
+  </header>
+
+  <div class="content e-content" itemprop="articleBody">
+    <h4 id="why"><a href="#why" class="headerlink" title="为什么是“文明沙盒”"></a>为什么是“文明沙盒”：</h4><p>JLPT 应用做完之后想再找一个能把「多智能体 + LLM + 可视化」三个热点串起来的展示型项目，而不是又一个 CRUD。随机星球文明沙盒正合适：每次运行程序化生成一颗虚构星球，若干国家作为独立智能体在上面自主外交、贸易、开战、扩张，全部历史可回放。需求一段话就能说明白，<strong>vibe coding</strong> 的方式推进：我定需求与验收边界，AI 负责实现，我只在出问题时下场。</p><p><strong><a href="/civ-sandbox/" target="_blank" rel="noopener">在线体验（已部署在本站 /civ-sandbox/）</a></strong>——点开新建世界，看八个虚构文明自己打起来，再拖进度条回放历史。</p><span id="more"></span><h4 id="features"><a href="#features" class="headerlink" title="功能全景："></a>功能全景：</h4><ul>
+<li><strong>程序化 3D 星球</strong>：二十面体细分球（5120 个三角地块）+ fbm 三维噪声生成海陆、六种地形与随机资源点；Three.js 渲染大气光晕、半透明云层、领土挤出与边界描边，可拖拽旋转缩放；</li>
+<li><strong>双模式多智能体</strong>：规则加权智能体离线保底，LLM 智能体把全部国家的结构化状态打包成一次 API 调用，要求输出固定 JSON 决策——请求失败、超时、格式错误自动降级，连续失败 3 次自动切回，模拟永不中断；</li>
+<li><strong>时序回放系统</strong>：每 tick 增量快照 + 每 40 tick 全量锚点，播放/暂停/单步/0.25x~8x 变速/任意拖动跳转，回放为只读模式不触发新决策；进度条上还有重大事件的标记点；</li>
+<li><strong>三个可视化图层</strong>：资源点、军力热力、外交关系弧线（同盟绿、交战红），开关平滑过渡；</li>
+<li><strong>配置面板</strong>：OpenAI 兼容 Base URL / 密钥 / 模型 / 温度 / 超时 / 测试连接，密钥只存浏览器 localStorage。</li>
+</ul><h4 id="pace"><a href="#pace" class="headerlink" title="vibe coding 的推进节奏："></a>vibe coding 的推进节奏：</h4><p>开工前 AI 先给了三个方案对比（Three.js 3D / 免构建 CDN / 2D 投影），我按「简历含金量 + 可交互性」选了 Three.js + Vite + TypeScript，然后按里程碑推进：</p><figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line">M1 世界生成（地形/资源/虚构国名）-&gt; M2 国家初始化与领土扩张</span><br><span class="line">-&gt; M3 仿真引擎（经济/外交/战争/随机事件）</span><br><span class="line">-&gt; M4 双模式 Agent + 配置面板</span><br><span class="line">-&gt; M5 时序快照与回放</span><br><span class="line">-&gt; M6 3D 渲染与 UI 美化迭代</span><br></pre></td></tr></table></figure><p>模块拆分保持清晰：世界生成 / Agent 决策（规则 + LLM 两个子模块）/ 博弈引擎 / 时序快照 / 渲染 / UI / 配置各自独立文件，后加「恢复初始」「全屏」这类功能都是几十行的局部改动。</p><h4 id="bugs"><a href="#bugs" class="headerlink" title="印象最深的四个 bug："></a>印象最深的四个 bug：</h4><ul>
+<li><strong>整个星球一半是黑的</strong>：非索引 BufferGeometry 忘了 computeVertexNormals，Lambert 光照下正面半球只剩环境光。视觉问题先查数据，别急着改颜色；</li>
+<li><strong>八个国家开局全挤在 187 块领土上</strong>：领土 BFS 每次只认领一个邻居入队，前沿变成一条“蛇”，蛇头爬进半岛死路整个扩张就枯竭了。正确做法是弹出地块时认领全部无主邻居；</li>
+<li><strong>两个首都互为邻居</strong>：距离选点里一个“首次随机”的 hack 污染了后续比较，所有后来首都全落在组件起点附近。数值化验证（打印坐标）比盯着截图猜靠谱得多；</li>
+<li><strong>领土颜色全被蓝雾洗掉</strong>：大气光晕用 BackSide 菲涅尔写法，星球中心叠了满屏蓝光。改成 FrontSide 边缘发光（rim glow）后国家配色立刻清晰。</li>
+</ul><p>这几条都是「截图看着不对 → 用调试数据定位 → 改完再数值验证」的循环，vibe coding 里人的价值恰恰在这一步：AI 会写代码，但「哪里不对劲」的直觉仍然是人的。</p><h4 id="llm"><a href="#llm" class="headerlink" title="LLM 接入的设计取舍："></a>LLM 接入的设计取舍：</h4><p>LLM 模式最容易翻车的点是「不可控」：格式漂移、超时、幻觉。这个项目的做法是全部约束在工程侧——上下文结构化（每国一条 JSON 状态）、输出限定固定 JSON、解析容忍代码围栏与杂文、任何异常降级回规则 Agent。一次请求打包全部国家也顺便控制了调用频率：1x 速度下约每秒一次，免费额度也跑得动。最有意思的玩法是先跑规则模式到中盘，再一键「恢复初始」切 LLM 重跑：同一个开局，两种决策风格走出完全不同的历史，对比着看非常直观。</p><h4 id="takeaway"><a href="#takeaway" class="headerlink" title="收获："></a>收获：</h4><p>这个项目从第一行代码到部署上线大概一个下午，AI 协作完成绝大部分实现，我的时间花在：定验收标准（比如「回放必须只读」「LLM 失败不能卡死模拟」）、方案裁决、以及上面那些 bug 的现场判断。多智能体仿真最迷人的地方在于<strong>没有剧本</strong>：同一颗星球重跑一次，结盟与背叛的顺序都不一样——而把每一次演化完整记录并回放的能力，比模拟本身更接近工程：它就是这个项目的「数据库 + 时间机器」。</p>
+
+  </div>
+</article>
+
+          <div id="footer-post-container">
+  <div id="footer-post">
+    <div id="nav-footer" style="display: none">
+      <ul>
+          <li><a href="/">首页</a></li>
+          <li><a href="/archives/">归档</a></li>
+          <li><a href="/categories/">分类</a></li>
+          <li><a href="/about/">关于</a></li>
+      </ul>
+    </div>
+    <div id="actions-footer">
+        <a id="menu" class="icon" href="#" onclick="$('#nav-footer').toggle();return false;"><i class="fa-solid fa-bars fa-lg" aria-hidden="true"></i> 菜单</a>
+        <a id="top" style="display:none" class="icon" href="#" onclick="$('html, body').animate({ scrollTop: 0 }, 'fast');"><i class="fa-solid fa-chevron-up fa-lg" aria-hidden="true"></i> 返回顶部</a>
+    </div>
+  </div>
+</div>
+
+                <footer id="footer">
+  <div class="footer-left">
+    Copyright &copy;
+    2024 - 2026
+    zianCoderMan
+  </div>
+  <div class="footer-right">
+    <nav>
+      <ul>
+        <!--
+       --><!--
+     --><li><a href="/">首页</a></li><!--
+       --><!--
+     --><li><a href="/archives/">归档</a></li><!--
+       --><!--
+     --><li><a href="/categories/">分类</a></li><!--
+       --><!--
+     --><li><a href="/about/">关于</a></li><!--
+   -->
+      </ul>
+    </nav>
+  </div>
+</footer>
+
+    </div>
+    <!-- styles -->
+
+  <link rel="preload" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" crossorigin="anonymous" onload="this.onload=null;this.rel='stylesheet'"/>
+
+    <!-- jquery -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js" crossorigin="anonymous"></script>
+
+<script src="/js/main.js"></script>
+
+</body>
+</html>
